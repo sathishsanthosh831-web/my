@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Order — Class Timetable</title>
+<style>
+  :root{
+    --ink:#0f2a4a;
+    --board:#ffffff;
+    --board-dark:#eef4fc;
+    --chalk:#102a43;
+    --chalk-dim:#5b7a9d;
+    --accent:#1d63e0;
+    --accent-dim:#154fb8;
+    --teal:#2f7fd1;
+    --danger:#d1495b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--board);
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(29,99,224,0.05), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(29,99,224,0.06), transparent 45%);
+    color:var(--chalk);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+    padding-bottom:40px;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:22px 18px 0;}
+
+  .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:4px;}
+  .clock-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px;}
+  .clock{font-size:15px;color:var(--chalk-dim);font-variant-numeric:tabular-nums;}
+  .date{font-size:15px;color:var(--chalk-dim);}
+
+  .bell-card{
+    background:var(--board-dark);
+    border:1px solid rgba(29,99,224,0.14);
+    border-radius:20px;
+    padding:26px 22px 22px;
+    position:relative;
+    overflow:hidden;
+    margin-bottom:16px;
+    box-shadow:0 6px 20px rgba(29,99,224,0.08);
+  }
+  .bell-card::before{
+    content:"";position:absolute;top:-60px;right:-60px;width:160px;height:160px;border-radius:50%;
+    background:radial-gradient(circle, rgba(29,99,224,0.14), transparent 70%);
+  }
+  .day-order-badge{
+    display:inline-block;
+    background:rgba(29,99,224,0.12);
+    color:var(--accent);
+    font-size:12px;font-weight:800;letter-spacing:.08em;
+    padding:4px 10px;border-radius:20px;
+    margin-bottom:12px;
+  }
+  .period-label{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--teal);font-weight:700;margin-bottom:8px;}
+  .period-name{font-size:32px;font-weight:800;line-height:1.15;margin:0 0 10px;letter-spacing:-0.01em;color:var(--ink);}
+  .period-time{font-size:14px;color:var(--chalk-dim);margin-bottom:16px;}
+  .arc-wrap{display:flex;align-items:center;gap:14px;}
+  .arc-track{flex:1;height:8px;border-radius:8px;background:rgba(29,99,224,0.1);overflow:hidden;}
+  .arc-fill{height:100%;background:linear-gradient(90deg, var(--accent-dim), var(--accent));border-radius:8px;transition:width .4s ease;}
+  .arc-pct{font-size:12px;color:var(--chalk-dim);min-width:34px;text-align:right;}
+
+  .section-title{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--chalk-dim);font-weight:700;margin:26px 0 10px;display:flex;justify-content:space-between;align-items:center;}
+  .section-title .toggle{color:var(--accent);cursor:pointer;font-weight:700;text-transform:none;letter-spacing:0;font-size:12px;}
+
+  .period-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .period-item{display:flex;align-items:center;gap:12px;background:#f7fafd;border:1px solid rgba(29,99,224,0.10);border-radius:var(--radius);padding:12px 14px;}
+  .period-item.active{background:rgba(29,99,224,0.09);border-color:rgba(29,99,224,0.4);}
+  .period-item .dot{width:8px;height:8px;border-radius:50%;background:var(--chalk-dim);flex-shrink:0;}
+  .period-item.active .dot{background:var(--accent);}
+  .p-main{flex:1;min-width:0;}
+  .p-name{font-weight:700;font-size:15px;color:var(--ink);}
+  .p-time{font-size:12px;color:var(--chalk-dim);}
+
+  .week-grid{width:100%;border-collapse:collapse;font-size:12px;background:#f7fafd;border-radius:var(--radius);overflow:hidden;}
+  .week-grid th,.week-grid td{border:1px solid rgba(29,99,224,0.1);padding:8px 6px;text-align:center;}
+  .week-grid th{background:rgba(29,99,224,0.08);color:var(--chalk-dim);font-weight:700;}
+  .week-grid td.today-row{background:rgba(29,99,224,0.1);}
+  .week-grid td:first-child, .week-grid th:first-child{font-weight:800;color:var(--accent);}
+
+  .holiday-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+  .holiday-item{display:flex;align-items:center;justify-content:space-between;background:#f7fafd;border:1px solid rgba(29,99,224,0.10);border-radius:10px;padding:8px 12px;font-size:13px;}
+  .holiday-item span.hname{color:var(--chalk-dim);}
+  .icon-btn{background:none;border:none;color:var(--chalk-dim);font-size:15px;cursor:pointer;padding:4px 6px;border-radius:8px;}
+  .icon-btn:hover{color:var(--danger);background:rgba(29,99,224,0.08);}
+
+  form.add-form{margin-top:10px;background:#f7fafd;border:1px dashed rgba(29,99,224,0.25);border-radius:var(--radius);padding:14px;display:grid;gap:10px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--chalk-dim);margin-bottom:4px;display:block;}
+  input[type=text], input[type=date], input[type=password]{width:100%;background:#ffffff;border:1px solid rgba(29,99,224,0.2);color:var(--chalk);border-radius:9px;padding:9px 10px;font-size:14px;}
+  input:focus{outline:2px solid var(--accent);outline-offset:1px;}
+  .add-btn{background:var(--accent);color:#ffffff;border:none;font-weight:700;padding:10px;border-radius:9px;cursor:pointer;font-size:14px;}
+  .add-btn:hover{background:var(--accent-dim);}
+  .status-msg{font-size:12px;color:var(--teal);margin-top:2px;min-height:14px;}
+
+  .hidden{display:none;}
+  .note{font-size:12px;color:var(--chalk-dim);line-height:1.5;margin-top:6px;}
+
+  .lock-box{margin-top:10px;background:#f7fafd;border:1px dashed rgba(29,99,224,0.25);border-radius:var(--radius);padding:14px;display:flex;gap:8px;align-items:flex-end;}
+  .lock-box .lock-field{flex:1;}
+  .lock-btn{background:var(--ink);color:#fff;border:none;font-weight:700;padding:9px 14px;border-radius:9px;cursor:pointer;font-size:13px;white-space:nowrap;}
+  .lock-btn:hover{background:var(--accent-dim);}
+  .lock-err{font-size:12px;color:var(--danger);margin-top:2px;min-height:14px;}
+  .sync-note{font-size:11px;color:var(--chalk-dim);margin-top:2px;}
+
+  /* --- Calendar icon + popup --- */
+  .icon-row{display:flex;gap:8px;}
+  .cal-icon-btn{
+    width:40px;height:40px;flex-shrink:0;
+    background:#ffffff;border:1px solid rgba(29,99,224,0.25);border-radius:10px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;box-shadow:0 2px 8px rgba(29,99,224,0.10);overflow:hidden;
+  }
+  .cal-icon-btn .cal-top{width:100%;height:8px;background:var(--accent);}
+  .cal-icon-btn .cal-num{font-size:15px;font-weight:800;color:var(--ink);line-height:1;margin-top:3px;}
+  .leave-icon-btn{border-color:rgba(209,73,91,0.35);}
+  .leave-icon-btn .cal-top{background:var(--danger);}
+  .leave-icon-btn .cal-num{color:var(--danger);}
+  .next-order-line{font-size:13px;color:var(--chalk-dim);margin-top:2px;}
+  .next-order-line b{color:var(--accent);}
+
+  .show-leave-row{display:flex;justify-content:flex-end;margin-bottom:14px;}
+  .show-leave-link{font-size:12px;font-weight:700;color:var(--danger);cursor:pointer;padding:5px 10px;border-radius:20px;background:rgba(209,73,91,0.10);border:1px solid rgba(209,73,91,0.25);}
+  .show-leave-link:hover{background:rgba(209,73,91,0.18);}
+
+  .cal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(15,42,74,0.45);
+    align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow-y:auto;
+  }
+  .cal-overlay.open{display:flex;}
+  .cal-modal{
+    background:#ffffff;border-radius:18px;max-width:400px;width:100%;
+    padding:18px;box-shadow:0 12px 40px rgba(15,42,74,0.25);
+  }
+  .cal-modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .cal-modal-head .cal-title{font-size:16px;font-weight:800;color:var(--ink);}
+  .cal-nav{display:flex;gap:6px;align-items:center;}
+  .cal-nav button{background:var(--board-dark);border:1px solid rgba(29,99,224,0.2);color:var(--accent);
+    width:28px;height:28px;border-radius:8px;cursor:pointer;font-weight:800;font-size:14px;}
+  .cal-close{background:none;border:none;font-size:18px;color:var(--chalk-dim);cursor:pointer;padding:2px 6px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-dow{font-size:10px;text-align:center;color:var(--chalk-dim);font-weight:700;text-transform:uppercase;padding-bottom:4px;}
+  .cal-cell{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:12px;background:#f7fafd;border:1px solid rgba(29,99,224,0.08);}
+  .cal-cell.blank{background:transparent;border:none;}
+  .cal-cell .cal-date-num{font-weight:700;color:var(--ink);}
+  .cal-cell .cal-order-tag{font-size:9px;color:var(--accent);font-weight:800;margin-top:1px;}
+  .cal-cell.is-holiday{background:rgba(209,73,91,0.10);border-color:rgba(209,73,91,0.25);}
+  .cal-cell.is-holiday .cal-order-tag{color:var(--danger);}
+  .cal-cell.is-weekend{background:rgba(91,122,157,0.08);}
+  .cal-cell.is-today{outline:2px solid var(--accent);outline-offset:-2px;}
+  .cal-legend{display:flex;gap:14px;margin-top:12px;font-size:11px;color:var(--chalk-dim);flex-wrap:wrap;}
+  .cal-legend span{display:inline-flex;align-items:center;gap:5px;}
+  .cal-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Day Order</div>
+  <div class="clock-row">
+    <div>
+      <div class="date" id="dateStr">—</div>
+      <div class="clock" id="clockStr">—</div>
+    </div>
+    <div class="icon-row">
+      <div class="cal-icon-btn" id="calIconBtn" title="Open calendar">
+        <div class="cal-top"></div>
+        <div class="cal-num" id="calNum">—</div>
+      </div>
+      <div class="cal-icon-btn leave-icon-btn" id="leaveIconBtn" title="Password needed — add/manage leave dates">
+        <div class="cal-top leave-top"></div>
+        <div class="cal-num">L</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="show-leave-row">
+    <span class="show-leave-link" id="showLeaveLink">Show leave dates</span>
+  </div>
+
+  <div class="bell-card">
+    <div class="day-order-badge" id="dayOrderBadge">—</div>
+    <div class="next-order-line" id="nextOrderLine">Next Day Order: —</div>
+    <div class="period-label" id="statusLabel">Now</div>
+    <h1 class="period-name" id="currentPeriod">Loading…</h1>
+    <div class="period-time" id="currentPeriodTime">&nbsp;</div>
+    <div class="arc-wrap" id="arcWrap" style="display:none;">
+      <div class="arc-track"><div class="arc-fill" id="arcFill" style="width:0%"></div></div>
+      <div class="arc-pct" id="arcPct">0%</div>
+    </div>
+  </div>
+
+  <div class="section-title">Today's periods</div>
+  <ul class="period-list" id="periodList"></ul>
+
+  <div class="section-title">
+    <span>Weekly timetable (Day I–VI)</span>
+    <span class="toggle" id="weekToggle">Show</span>
+  </div>
+  <div id="weekSection" class="hidden">
+    <table class="week-grid" id="weekGrid"></table>
+  </div>
+
+
+</div>
+
+<div class="cal-overlay" id="calOverlay">
+  <div class="cal-modal">
+    <div class="cal-modal-head">
+      <div class="cal-nav">
+        <button type="button" id="calPrevBtn">&#8249;</button>
+        <div class="cal-title" id="calTitle">—</div>
+        <button type="button" id="calNextBtn">&#8250;</button>
+      </div>
+      <button type="button" class="cal-close" id="calCloseBtn">&#10005;</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span><i style="background:#f7fafd;border:1px solid rgba(29,99,224,0.2);"></i>Working day</span>
+      <span><i style="background:rgba(91,122,157,0.25);"></i>Weekend</span>
+      <span><i style="background:rgba(209,73,91,0.25);"></i>Leave day</span>
+      <span><i style="background:#fff;outline:2px solid var(--accent);"></i>Today</span>
+    </div>
+  </div>
+</div>
+
+<div class="cal-overlay" id="leavePassOverlay">
+  <div class="cal-modal">
+    <div class="cal-modal-head">
+      <div class="cal-title">Password needed</div>
+      <button type="button" class="cal-close" id="leavePassCloseBtn">&#10005;</button>
+    </div>
+
+    <div class="lock-box" id="lockBox">
+      <div class="lock-field">
+        <label for="unlockPass">Password to add/manage a leave date</label>
+        <input type="password" id="unlockPass" placeholder="••••">
+      </div>
+      <button type="button" class="lock-btn" id="unlockBtn">Unlock</button>
+    </div>
+    <div class="lock-err" id="lockErr">&nbsp;</div>
+  </div>
+</div>
+
+<div class="cal-overlay" id="leaveOverlay">
+  <div class="cal-modal">
+    <div class="cal-modal-head">
+      <div class="cal-title">Manage leave dates</div>
+      <button type="button" class="cal-close" id="leaveCloseBtn">&#10005;</button>
+    </div>
+
+    <ul class="holiday-list" id="holidayList"></ul>
+
+    <form class="add-form" id="holidayForm">
+      <div class="row2">
+        <div>
+          <label for="holDate">Date</label>
+          <input type="date" id="holDate" required>
+        </div>
+        <div>
+          <label for="holName">Reason (optional)</label>
+          <input type="text" id="holName" placeholder="e.g. Milad-un-Nabi">
+        </div>
+      </div>
+      <button type="submit" class="add-btn">Add holiday</button>
+    </form>
+    <div class="note">Andha date la day order skip aagum — next working day andha day order continue aagum. Sat/Sun automatic ah off. Marandhu next day add pannalum, andha leave day skip aagi, day order automatic ah correct aagidum.</div>
+    <div class="status-msg" id="statusMsg">&nbsp;</div>
+  </div>
+</div>
+
+<div class="cal-overlay" id="leaveViewOverlay">
+  <div class="cal-modal">
+    <div class="cal-modal-head">
+      <div class="cal-title">Leave dates</div>
+      <button type="button" class="cal-close" id="leaveViewCloseBtn">&#10005;</button>
+    </div>
+
+    <ul class="holiday-list" id="holidayListView"></ul>
+    <div class="note">Idhu view only. Add/remove panna password venum (L icon click pannunga).</div>
+  </div>
+</div>
+
+<script>
+// ---- Personal (per-device) settings ----
+const KEY_TIMETABLE_LOCAL = "timetable:subjects:v2";
+
+// ---- Shared holiday store (JSONBin.io) — everyone sees the same leave list ----
+const JSONBIN_ID = "0a9ee0cdac6210005ab05c6b";
+const JSONBIN_KEY = "$2a$10$8GVW/zivIGPSom7qm.KxB.NzyieFZRINXRznXXotnFLVSrucW0KuK";
+const JSONBIN_URL = "https://api.jsonbin.io/v3/b/" + JSONBIN_ID;
+
+// ---- Password required to add a leave date ----
+const ADD_PASSWORD = "2311";
+const UNLOCK_SESSION_KEY = "leaveUnlocked";
+
+const periodTimes = [
+  {start:"09:00", end:"09:50"},
+  {start:"09:50", end:"10:40"},
+  {start:"10:40", end:"11:30"},
+  {start:"11:30", end:"12:20"},
+  {start:"12:20", end:"13:10"},
+];
+
+const defaultTimetable = {
+  1: ["DBMS", "OS", "Project", "CN", "VE"],
+  2: ["NM", "DBMS", "OS LAB", "OS LAB", "Project"],
+  3: ["CN", "OS", "Project", "NM", "VE"],
+  4: ["DBMS", "OS", "CN", "DBMS LAB", "DBMS LAB"],
+  5: ["NM", "DBMS", "OS", "DBMS LAB", "Project"],
+  6: ["CN", "OS LAB", "OS LAB", "NM", "Project"],
+};
+
+const ANCHOR_DATE = "2026-08-14";
+const ANCHOR_ORDER = 2;
+
+const defaultHolidays = [
+  { date: "2026-08-15", name: "Suthanthira Dinam" },
+  { date: "2026-08-26", name: "Milad-un-Nabi" },
+];
+
+const dayRoman = {1:"I", 2:"II", 3:"III", 4:"IV", 5:"V", 6:"VI"};
+
+let timetable = {};
+let holidays = [];
+
+function ymd(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function dateOnly(d){
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function isWorkingDay(d){
+  const dow = d.getDay();
+  if(dow===0 || dow===6) return false;
+  if(holidays.some(h=>h.date===ymd(d))) return false;
+  return true;
+}
+function computeDayOrder(target){
+  const anchor = dateOnly(new Date(ANCHOR_DATE + "T00:00:00"));
+  const t = dateOnly(target);
+  let order = ANCHOR_ORDER;
+  if(t.getTime() === anchor.getTime()) return order;
+  const step = t > anchor ? 1 : -1;
+  let cur = new Date(anchor);
+  while(cur.getTime() !== t.getTime()){
+    cur.setDate(cur.getDate() + step);
+    if(isWorkingDay(cur)){
+      if(step === 1) order = order % 6 + 1;
+      else order = (order - 2 + 6) % 6 + 1;
+    }
+  }
+  return order;
+}
+
+function computeNextDayOrder(from){
+  let cur = dateOnly(from);
+  for(let i=0;i<14;i++){
+    cur = new Date(cur);
+    cur.setDate(cur.getDate()+1);
+    if(isWorkingDay(cur)) return { order: computeDayOrder(cur), date: cur };
+  }
+  return null;
+}
+
+function toMinutes(hhmm){
+  const [h,m] = hhmm.split(":").map(Number);
+  return h*60+m;
+}
+function fmt12(hhmm){
+  const [h,m] = hhmm.split(":").map(Number);
+  const period = h >= 12 ? "PM" : "AM";
+  let h12 = h % 12; if (h12 === 0) h12 = 12;
+  return `${h12}:${String(m).padStart(2,"0")} ${period}`;
+}
+
+// ---------- storage: timetable (local, per device) ----------
+function loadTimetableLocal(){
+  try{
+    const raw = localStorage.getItem(KEY_TIMETABLE_LOCAL);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return JSON.parse(JSON.stringify(defaultTimetable));
+}
+function saveTimetableLocal(){
+  try{ localStorage.setItem(KEY_TIMETABLE_LOCAL, JSON.stringify(timetable)); }
+  catch(e){ setStatus("Couldn't save timetable."); }
+}
+
+// ---------- storage: holidays (shared via JSONBin) ----------
+async function fetchHolidaysRemote(){
+  const res = await fetch(JSONBIN_URL + "/latest", {
+    headers: { "X-Master-Key": JSONBIN_KEY }
+  });
+  if(!res.ok) throw new Error("fetch failed");
+  const data = await res.json();
+  const arr = (data && data.record && data.record.holidays) ? data.record.holidays : [];
+  return arr;
+}
+async function saveHolidaysRemote(){
+  const res = await fetch(JSONBIN_URL, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Master-Key": JSONBIN_KEY
+    },
+    body: JSON.stringify({ holidays: holidays })
+  });
+  if(!res.ok) throw new Error("save failed");
+}
+
+function setStatus(msg){
+  const el = document.getElementById("statusMsg");
+  if(!el) return;
+  el.textContent = msg || "\u00A0";
+  if(msg) setTimeout(()=>{ if(el.textContent === msg) el.textContent = "\u00A0"; }, 2500);
+}
+
+function updateClock(){
+  const now = new Date();
+  document.getElementById("dateStr").textContent = now.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"});
+  document.getElementById("clockStr").textContent = now.toLocaleTimeString(undefined,{hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  document.getElementById("calNum").textContent = now.getDate();
+
+  const working = isWorkingDay(now);
+  const order = computeDayOrder(now);
+  const badge = document.getElementById("dayOrderBadge");
+  badge.textContent = working ? `Day Order ${dayRoman[order]}` : "No class today";
+
+  const nextInfo = computeNextDayOrder(now);
+  const nextLine = document.getElementById("nextOrderLine");
+  if(nextInfo){
+    const nextLabel = ymd(nextInfo.date) === ymd((()=>{const t=new Date(now);t.setDate(t.getDate()+1);return t;})())
+      ? "Tomorrow" : nextInfo.date.toLocaleDateString(undefined,{weekday:"short", day:"numeric", month:"short"});
+    nextLine.textContent = `Next Day Order (${nextLabel}): `;
+    const b = document.createElement("b");
+    b.textContent = dayRoman[nextInfo.order];
+    nextLine.appendChild(b);
+  } else {
+    nextLine.textContent = "Next Day Order: —";
+  }
+
+  const nowMin = now.getHours()*60 + now.getMinutes() + now.getSeconds()/60;
+  const label = document.getElementById("statusLabel");
+  const nameEl = document.getElementById("currentPeriod");
+  const timeEl = document.getElementById("currentPeriodTime");
+  const arcWrap = document.getElementById("arcWrap");
+
+  let activeIdx = -1;
+  if(working){
+    const subjects = timetable[order] || [];
+    let current = null, currentIdx = -1;
+    for(let i=0;i<periodTimes.length;i++){
+      const s = toMinutes(periodTimes[i].start), e = toMinutes(periodTimes[i].end);
+      if(nowMin >= s && nowMin < e){ current = subjects[i]; currentIdx = i; break; }
+    }
+    if(current){
+      label.textContent = "Now — Period " + (currentIdx+1);
+      nameEl.textContent = current;
+      timeEl.textContent = `${fmt12(periodTimes[currentIdx].start)} – ${fmt12(periodTimes[currentIdx].end)}`;
+      const s = toMinutes(periodTimes[currentIdx].start), e = toMinutes(periodTimes[currentIdx].end);
+      const pct = Math.min(100, Math.max(0, ((nowMin - s) / (e - s)) * 100));
+      document.getElementById("arcFill").style.width = pct.toFixed(0) + "%";
+      document.getElementById("arcPct").textContent = pct.toFixed(0) + "%";
+      arcWrap.style.display = "flex";
+      activeIdx = currentIdx;
+    } else {
+      let next = null, nextIdx = -1;
+      for(let i=0;i<periodTimes.length;i++){
+        if(toMinutes(periodTimes[i].start) > nowMin){ next = subjects[i]; nextIdx = i; break; }
+      }
+      if(next){
+        label.textContent = "Up next — Period " + (nextIdx+1);
+        nameEl.textContent = next;
+        timeEl.textContent = `Starts at ${fmt12(periodTimes[nextIdx].start)}`;
+      } else {
+        label.textContent = "Today";
+        nameEl.textContent = "College over for today";
+        timeEl.textContent = "See you next working day";
+      }
+      arcWrap.style.display = "none";
+    }
+  } else {
+    label.textContent = "Today";
+    const h = holidays.find(x=>x.date===ymd(now));
+    const isWeekend = now.getDay()===0 || now.getDay()===6;
+    nameEl.textContent = isWeekend ? "Weekend — No class" : (h ? h.name : "Holiday — No class");
+    timeEl.textContent = "\u00A0";
+    arcWrap.style.display = "none";
+  }
+
+  renderTodayList(working, order, activeIdx);
+}
+
+function renderTodayList(working, order, activeIdx){
+  const list = document.getElementById("periodList");
+  list.innerHTML = "";
+  if(!working){
+    const li = document.createElement("li");
+    li.className = "period-item";
+    li.innerHTML = `<span class="dot"></span><div class="p-main"><div class="p-name">No periods today</div></div>`;
+    list.appendChild(li);
+    return;
+  }
+  const subjects = timetable[order] || [];
+  subjects.forEach((subj,i)=>{
+    const li = document.createElement("li");
+    li.className = "period-item" + (i===activeIdx ? " active" : "");
+    li.innerHTML = `
+      <span class="dot"></span>
+      <div class="p-main">
+        <div class="p-name">P${i+1} — ${subj}</div>
+        <div class="p-time">${fmt12(periodTimes[i].start)} – ${fmt12(periodTimes[i].end)}</div>
+      </div>`;
+    list.appendChild(li);
+  });
+}
+
+function renderWeekGrid(){
+  const table = document.getElementById("weekGrid");
+  const todayOrder = isWorkingDay(new Date()) ? computeDayOrder(new Date()) : null;
+  let html = "<tr><th>Day</th>" + periodTimes.map((_,i)=>`<th>P${i+1}</th>`).join("") + "</tr>";
+  for(let d=1; d<=6; d++){
+    const isToday = d === todayOrder;
+    html += `<tr>${isToday?'<td class="today-row">':'<td>'}${dayRoman[d]}</td>`;
+    timetable[d].forEach(subj=>{
+      html += `${isToday?'<td class="today-row">':'<td>'}${subj}</td>`;
+    });
+    html += "</tr>";
+  }
+  table.innerHTML = html;
+}
+
+function renderHolidays(){
+  // Management list (inside password-gated overlay) — has remove buttons.
+  const list = document.getElementById("holidayList");
+  list.innerHTML = "";
+  if(holidays.length === 0){
+    list.innerHTML = `<li class="holiday-item"><span class="hname">No holidays added</span></li>`;
+  } else {
+    holidays
+      .slice()
+      .sort((a,b)=> a.date.localeCompare(b.date))
+      .forEach(h=>{
+        const li = document.createElement("li");
+        li.className = "holiday-item";
+        const d = new Date(h.date + "T00:00:00");
+        const label = d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+        li.innerHTML = `<span class="hname">${label} — ${h.name || "Holiday"}</span>`;
+        const btn = document.createElement("button");
+        btn.className = "icon-btn";
+        btn.textContent = "✕";
+        btn.addEventListener("click", async ()=>{
+          if(sessionStorage.getItem(UNLOCK_SESSION_KEY) !== "1"){
+            setStatus("Password podunga mudhalla, remove panna.");
+            return;
+          }
+          const prevHolidays = holidays.slice();
+          holidays = holidays.filter(x=>x.date!==h.date);
+          renderHolidays();
+          renderWeekGrid();
+          updateClock();
+          renderCalendar();
+          try{
+            await saveHolidaysRemote();
+            setStatus("Holiday removed.");
+          }catch(e){
+            holidays = prevHolidays;
+            renderHolidays();
+            renderWeekGrid();
+            updateClock();
+            renderCalendar();
+            setStatus("Couldn't remove — check internet, try again.");
+          }
+        });
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+  }
+
+  // Read-only list — visible to everyone via "Show leave dates" link, no password.
+  const viewList = document.getElementById("holidayListView");
+  if(viewList){
+    viewList.innerHTML = "";
+    if(holidays.length === 0){
+      viewList.innerHTML = `<li class="holiday-item"><span class="hname">No holidays added</span></li>`;
+    } else {
+      holidays
+        .slice()
+        .sort((a,b)=> a.date.localeCompare(b.date))
+        .forEach(h=>{
+          const li = document.createElement("li");
+          li.className = "holiday-item";
+          const d = new Date(h.date + "T00:00:00");
+          const label = d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+          li.innerHTML = `<span class="hname">${label} — ${h.name || "Holiday"}</span>`;
+          viewList.appendChild(li);
+        });
+    }
+  }
+}
+
+// ---------- Calendar popup ----------
+let calViewDate = new Date();
+
+function renderCalendar(){
+  const y = calViewDate.getFullYear();
+  const m = calViewDate.getMonth();
+  const first = new Date(y, m, 1);
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const startOffset = first.getDay();
+  const today = new Date();
+
+  document.getElementById("calTitle").textContent = calViewDate.toLocaleDateString(undefined,{month:"long", year:"numeric"});
+
+  const grid = document.getElementById("calGrid");
+  grid.innerHTML = "";
+  ["S","M","T","W","T","F","S"].forEach(d=>{
+    const el = document.createElement("div");
+    el.className = "cal-dow";
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+  for(let i=0;i<startOffset;i++){
+    const blank = document.createElement("div");
+    blank.className = "cal-cell blank";
+    grid.appendChild(blank);
+  }
+  for(let day=1; day<=daysInMonth; day++){
+    const d = new Date(y, m, day);
+    const cell = document.createElement("div");
+    cell.className = "cal-cell";
+    const isWeekend = d.getDay()===0 || d.getDay()===6;
+    const h = holidays.find(x=>x.date===ymd(d));
+    const working = isWorkingDay(d);
+    if(h) cell.classList.add("is-holiday");
+    else if(isWeekend) cell.classList.add("is-weekend");
+    if(ymd(d)===ymd(today)) cell.classList.add("is-today");
+
+    const numEl = document.createElement("div");
+    numEl.className = "cal-date-num";
+    numEl.textContent = day;
+    cell.appendChild(numEl);
+
+    const tag = document.createElement("div");
+    tag.className = "cal-order-tag";
+    if(working){
+      tag.textContent = dayRoman[computeDayOrder(d)];
+    } else if(h){
+      tag.textContent = "Leave";
+    } else if(isWeekend){
+      tag.textContent = "Off";
+    }
+    cell.appendChild(tag);
+    if(h) cell.title = h.name || "Holiday";
+
+    grid.appendChild(cell);
+  }
+}
+
+function openCalendar(){
+  calViewDate = new Date();
+  renderCalendar();
+  document.getElementById("calOverlay").classList.add("open");
+}
+function closeCalendar(){
+  document.getElementById("calOverlay").classList.remove("open");
+}
+
+document.getElementById("calIconBtn").addEventListener("click", openCalendar);
+document.getElementById("calCloseBtn").addEventListener("click", closeCalendar);
+document.getElementById("calOverlay").addEventListener("click", (e)=>{
+  if(e.target.id === "calOverlay") closeCalendar();
+});
+document.getElementById("calPrevBtn").addEventListener("click", ()=>{
+  calViewDate.setMonth(calViewDate.getMonth()-1);
+  renderCalendar();
+});
+document.getElementById("calNextBtn").addEventListener("click", ()=>{
+  calViewDate.setMonth(calViewDate.getMonth()+1);
+  renderCalendar();
+});
+
+// ---------- Leave (L) — password gate, then manage overlay ----------
+function openLeaveManage(){
+  document.getElementById("leaveOverlay").classList.add("open");
+}
+function closeLeaveManage(){
+  document.getElementById("leaveOverlay").classList.remove("open");
+}
+function openLeavePass(){
+  document.getElementById("unlockPass").value = "";
+  document.getElementById("lockErr").textContent = "\u00A0";
+  document.getElementById("leavePassOverlay").classList.add("open");
+}
+function closeLeavePass(){
+  document.getElementById("leavePassOverlay").classList.remove("open");
+}
+
+document.getElementById("leaveIconBtn").addEventListener("click", ()=>{
+  if(sessionStorage.getItem(UNLOCK_SESSION_KEY) === "1"){
+    openLeaveManage();
+  } else {
+    openLeavePass();
+  }
+});
+document.getElementById("leaveCloseBtn").addEventListener("click", closeLeaveManage);
+document.getElementById("leaveOverlay").addEventListener("click", (e)=>{
+  if(e.target.id === "leaveOverlay") closeLeaveManage();
+});
+
+document.getElementById("leavePassCloseBtn").addEventListener("click", closeLeavePass);
+document.getElementById("leavePassOverlay").addEventListener("click", (e)=>{
+  if(e.target.id === "leavePassOverlay") closeLeavePass();
+});
+
+function tryUnlock(){
+  const val = document.getElementById("unlockPass").value;
+  const errEl = document.getElementById("lockErr");
+  if(val === ADD_PASSWORD){
+    sessionStorage.setItem(UNLOCK_SESSION_KEY, "1");
+    errEl.textContent = "\u00A0";
+    closeLeavePass();
+    openLeaveManage();
+  } else {
+    errEl.textContent = "Wrong password.";
+  }
+}
+document.getElementById("unlockBtn").addEventListener("click", tryUnlock);
+document.getElementById("unlockPass").addEventListener("keydown", (e)=>{
+  if(e.key === "Enter"){ e.preventDefault(); tryUnlock(); }
+});
+
+// ---------- "Show leave dates" — read-only, no password ----------
+function openLeaveView(){
+  document.getElementById("leaveViewOverlay").classList.add("open");
+}
+function closeLeaveView(){
+  document.getElementById("leaveViewOverlay").classList.remove("open");
+}
+document.getElementById("showLeaveLink").addEventListener("click", openLeaveView);
+document.getElementById("leaveViewCloseBtn").addEventListener("click", closeLeaveView);
+document.getElementById("leaveViewOverlay").addEventListener("click", (e)=>{
+  if(e.target.id === "leaveViewOverlay") closeLeaveView();
+});
+
+document.getElementById("holidayForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const date = document.getElementById("holDate").value;
+  const name = document.getElementById("holName").value.trim();
+  if(!date) return;
+  if(holidays.some(h=>h.date===date)){
+    setStatus("Already added.");
+    return;
+  }
+  const prevHolidays = holidays.slice();
+  holidays.push({date, name});
+  renderHolidays();
+  renderWeekGrid();
+  updateClock();
+  renderCalendar();
+  try{
+    await saveHolidaysRemote();
+    e.target.reset();
+    setStatus("Holiday added — ellarukkum theriyum ippo.");
+  }catch(err){
+    holidays = prevHolidays;
+    renderHolidays();
+    renderWeekGrid();
+    updateClock();
+    renderCalendar();
+    setStatus("Couldn't save — check internet, try again.");
+  }
+});
+
+document.getElementById("weekToggle").addEventListener("click", ()=>{
+  const sec = document.getElementById("weekSection");
+  const open = !sec.classList.contains("hidden");
+  sec.classList.toggle("hidden");
+  document.getElementById("weekToggle").textContent = open ? "Show" : "Hide";
+});
+
+
+async function loadData(){
+  timetable = loadTimetableLocal();
+  saveTimetableLocal();
+
+  try{
+    holidays = await fetchHolidaysRemote();
+  }catch(e){
+    holidays = JSON.parse(JSON.stringify(defaultHolidays));
+    setStatus("Offline — leave list mudhalla load aagalai.");
+  }
+
+  renderWeekGrid();
+  renderHolidays();
+  updateClock();
+  renderCalendar();
+}
+
+loadData();
+setInterval(updateClock, 1000);
+setInterval(async ()=>{
+  try{
+    const fresh = await fetchHolidaysRemote();
+    if(JSON.stringify(fresh) !== JSON.stringify(holidays)){
+      holidays = fresh;
+      renderHolidays();
+      renderWeekGrid();
+      updateClock();
+      renderCalendar();
+    }
+  }catch(e){}
+}, 15000);
+</script>
+</body>
+</html>
