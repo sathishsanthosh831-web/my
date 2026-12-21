@@ -272,7 +272,7 @@
       </div>
       <button type="submit" class="add-btn">Add holiday</button>
     </form>
-    <div class="note">Andha date la day order skip aagum — next working day andha day order continue aagum. Sat/Sun automatic ah off. Marandhu next day add pannalum, andha leave day skip aagi, day order automatic ah correct aagidum.</div>
+    <div class="note">The day order is skipped on a leave date and continues on the next working day. Saturdays and Sundays are off automatically. If a leave date is added later, the day order corrects itself automatically. Government holidays are listed with a "Govt" tag.</div>
     <div class="status-msg" id="statusMsg">&nbsp;</div>
   </div>
 </div>
@@ -285,7 +285,7 @@
     </div>
 
     <ul class="holiday-list" id="holidayListView"></ul>
-    <div class="note">Idhu view only. Add/remove panna password venum (L icon click pannunga).</div>
+    <div class="note">View only. A password is required to add or remove leave dates (tap the L icon).</div>
   </div>
 </div>
 
@@ -324,13 +324,23 @@ const defaultTimetable = {
   6: ["ST", "R Lab", "R Lab", "IOT", "NM"],
 };
 
-const ANCHOR_DATE = "2026-08-14";
-const ANCHOR_ORDER = 2;
+const ANCHOR_DATE = "2026-12-21";
+const ANCHOR_ORDER = 1;
 
-const defaultHolidays = [
-  { date: "2026-08-15", name: "Suthanthira Dinam" },
-  { date: "2026-08-26", name: "Milad-un-Nabi" },
+// Official Tamil Nadu government holidays (read-only). Custom leave dates are stored separately.
+const govHolidays = [
+  { date: "2026-12-25", name: "Christmas" },
+  { date: "2027-01-01", name: "New Year's Day" },
+  { date: "2027-01-15", name: "Pongal" },
+  { date: "2027-01-16", name: "Thiruvalluvar Day" },
+  { date: "2027-01-17", name: "Uzhavar Thirunal" },
+  { date: "2027-01-22", name: "Thaipoosam" },
+  { date: "2027-01-26", name: "Republic Day" },
+  { date: "2027-03-10", name: "Ramzan (Id-ul-Fitr)" },
+  { date: "2027-03-26", name: "Good Friday" },
 ];
+
+const defaultHolidays = [];
 
 const dayRoman = {1:"I", 2:"II", 3:"III", 4:"IV", 5:"V", 6:"VI"};
 
@@ -346,10 +356,13 @@ function ymd(d){
 function dateOnly(d){
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
+function findHoliday(dateStr){
+  return holidays.find(h=>h.date===dateStr) || govHolidays.find(h=>h.date===dateStr) || null;
+}
 function isWorkingDay(d){
   const dow = d.getDay();
   if(dow===0 || dow===6) return false;
-  if(holidays.some(h=>h.date===ymd(d))) return false;
+  if(findHoliday(ymd(d))) return false;
   return true;
 }
 function computeDayOrder(target){
@@ -506,7 +519,7 @@ function updateClock(){
     }
   } else {
     label.textContent = "Today";
-    const h = holidays.find(x=>x.date===ymd(now));
+    const h = findHoliday(ymd(now));
     const isWeekend = now.getDay()===0 || now.getDay()===6;
     nameEl.textContent = isWeekend ? "Weekend — No class" : (h ? h.name : "Holiday — No class");
     timeEl.textContent = "\u00A0";
@@ -555,28 +568,50 @@ function renderWeekGrid(){
   table.innerHTML = html;
 }
 
+function holidayLabel(h){
+  const d = new Date(h.date + "T00:00:00");
+  const label = d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+  return `${label} — ${h.name || "Holiday"}`;
+}
+function allHolidayEntries(){
+  const entries = govHolidays.map(h=>({date:h.date, name:h.name, gov:true}));
+  holidays.forEach(h=>{
+    if(!entries.some(e=>e.date===h.date)) entries.push({date:h.date, name:h.name, gov:false});
+  });
+  return entries.sort((a,b)=> a.date.localeCompare(b.date));
+}
+function makeGovBadge(){
+  const b = document.createElement("span");
+  b.textContent = "Govt";
+  b.style.cssText = "font-size:10px;font-weight:800;color:var(--accent);background:rgba(29,99,224,0.12);padding:3px 8px;border-radius:20px;";
+  return b;
+}
+
 function renderHolidays(){
-  // Management list (inside password-gated overlay) — has remove buttons.
+  const entries = allHolidayEntries();
+
+  // Management list (inside password-gated overlay) — custom dates have remove buttons.
   const list = document.getElementById("holidayList");
   list.innerHTML = "";
-  if(holidays.length === 0){
+  if(entries.length === 0){
     list.innerHTML = `<li class="holiday-item"><span class="hname">No holidays added</span></li>`;
   } else {
-    holidays
-      .slice()
-      .sort((a,b)=> a.date.localeCompare(b.date))
-      .forEach(h=>{
-        const li = document.createElement("li");
-        li.className = "holiday-item";
-        const d = new Date(h.date + "T00:00:00");
-        const label = d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
-        li.innerHTML = `<span class="hname">${label} — ${h.name || "Holiday"}</span>`;
+    entries.forEach(h=>{
+      const li = document.createElement("li");
+      li.className = "holiday-item";
+      const name = document.createElement("span");
+      name.className = "hname";
+      name.textContent = holidayLabel(h);
+      li.appendChild(name);
+      if(h.gov){
+        li.appendChild(makeGovBadge());
+      } else {
         const btn = document.createElement("button");
         btn.className = "icon-btn";
         btn.textContent = "✕";
         btn.addEventListener("click", async ()=>{
           if(sessionStorage.getItem(UNLOCK_SESSION_KEY) !== "1"){
-            setStatus("Password podunga mudhalla, remove panna.");
+            setStatus("Enter the password first to remove a date.");
             return;
           }
           const prevHolidays = holidays.slice();
@@ -594,32 +629,32 @@ function renderHolidays(){
             renderWeekGrid();
             updateClock();
             renderCalendar();
-            setStatus("Couldn't remove — check internet, try again.");
+            setStatus("Couldn't remove — check your internet connection and try again.");
           }
         });
         li.appendChild(btn);
-        list.appendChild(li);
-      });
+      }
+      list.appendChild(li);
+    });
   }
 
-  // Read-only list — visible to everyone via "Show leave dates" link, no password.
+  // Read-only list — visible to everyone via "Show leave dates", no password.
   const viewList = document.getElementById("holidayListView");
   if(viewList){
     viewList.innerHTML = "";
-    if(holidays.length === 0){
+    if(entries.length === 0){
       viewList.innerHTML = `<li class="holiday-item"><span class="hname">No holidays added</span></li>`;
     } else {
-      holidays
-        .slice()
-        .sort((a,b)=> a.date.localeCompare(b.date))
-        .forEach(h=>{
-          const li = document.createElement("li");
-          li.className = "holiday-item";
-          const d = new Date(h.date + "T00:00:00");
-          const label = d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
-          li.innerHTML = `<span class="hname">${label} — ${h.name || "Holiday"}</span>`;
-          viewList.appendChild(li);
-        });
+      entries.forEach(h=>{
+        const li = document.createElement("li");
+        li.className = "holiday-item";
+        const name = document.createElement("span");
+        name.className = "hname";
+        name.textContent = holidayLabel(h);
+        li.appendChild(name);
+        if(h.gov) li.appendChild(makeGovBadge());
+        viewList.appendChild(li);
+      });
     }
   }
 }
@@ -655,7 +690,7 @@ function renderCalendar(){
     const cell = document.createElement("div");
     cell.className = "cal-cell";
     const isWeekend = d.getDay()===0 || d.getDay()===6;
-    const h = holidays.find(x=>x.date===ymd(d));
+    const h = findHoliday(ymd(d));
     const working = isWorkingDay(d);
     if(h) cell.classList.add("is-holiday");
     else if(isWeekend) cell.classList.add("is-weekend");
@@ -774,7 +809,7 @@ document.getElementById("holidayForm").addEventListener("submit", async (e)=>{
   const date = document.getElementById("holDate").value;
   const name = document.getElementById("holName").value.trim();
   if(!date) return;
-  if(holidays.some(h=>h.date===date)){
+  if(findHoliday(date)){
     setStatus("Already added.");
     return;
   }
@@ -787,7 +822,7 @@ document.getElementById("holidayForm").addEventListener("submit", async (e)=>{
   try{
     await saveHolidaysRemote();
     e.target.reset();
-    setStatus("Holiday added — ellarukkum theriyum ippo.");
+    setStatus("Holiday added. It is now visible to everyone.");
   }catch(err){
     console.error("saveHolidaysRemote failed:", err);
     holidays = prevHolidays;
@@ -815,7 +850,7 @@ async function loadData(){
     holidays = await fetchHolidaysRemote();
   }catch(e){
     holidays = JSON.parse(JSON.stringify(defaultHolidays));
-    setStatus("Offline — leave list mudhalla load aagalai.");
+    setStatus("Offline — could not load the leave list.");
   }
 
   renderWeekGrid();
