@@ -161,6 +161,8 @@
 </style>
 </head>
 <body>
+
+
 <div class="wrap">
   <div class="eyebrow">Day Order</div>
   <div class="clock-row">
@@ -289,7 +291,7 @@
 
 <script>
 // ---- Personal (per-device) settings ----
-const KEY_TIMETABLE_LOCAL = "timetable:subjects:v2";
+const KEY_TIMETABLE_LOCAL = "timetable:subjects:v3";
 
 // ---- Shared holiday store (JSONBin.io) — everyone sees the same leave list ----
 const JSONBIN_ID = "6a9f6c88ac6210605ab1c6e8";
@@ -314,12 +316,12 @@ const periodTimes = [
 ];
 
 const defaultTimetable = {
-  1: ["DBMS", "OS", "Project", "CN", "VE"],
-  2: ["NM", "DBMS", "OS LAB", "OS LAB", "Project"],
-  3: ["CN", "OS", "Project", "NM", "VE"],
-  4: ["DBMS", "OS", "CN", "DBMS LAB", "DBMS LAB"],
-  5: ["NM", "DBMS", "OS", "DBMS LAB", "Project"],
-  6: ["CN", "OS LAB", "OS LAB", "NM", "Project"],
+  1: ["IOT", "ML Lab", "ML Lab", "R", "ST"],
+  2: ["R", "R Lab", "IOT", "ST", "ML"],
+  3: ["ST", "IOT", "ML", "R", "NM"],
+  4: ["ML", "R", "R Lab", "R Lab", "ST"],
+  5: ["R", "IOT", "ML Lab", "ML Lab", "ML"],
+  6: ["ST", "R Lab", "R Lab", "IOT", "NM"],
 };
 
 const ANCHOR_DATE = "2026-08-14";
