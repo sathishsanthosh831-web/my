@@ -10,6 +10,9 @@
       '<path d="M16 28q8 7 16 0" fill="none" stroke="#4338ca" stroke-width="3.200" stroke-linecap="round"/></svg>';
   }
 
+  // Wake the free Render server as soon as the page opens.
+  fetch(API, { mode: "no-cors" }).catch(function () {});
+
   var css = document.createElement("style");
   css.textContent =
     "#cbBtn{position:fixed;right:16px;bottom:16px;width:58px;height:58px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#06b6d4,#4f46e5 55%,#a21caf);box-shadow:0 6px 18px rgba(79,70,229,.5);z-index:9000}" +
