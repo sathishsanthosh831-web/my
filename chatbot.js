@@ -2,11 +2,19 @@
   // Render service that talks to Gemini.
   var API = window.CHAT_API || "https://my-class-chatbot.onrender.com";
 
+  // Chat bot logo: a speech bubble with a smiling face.
+  function logo(size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 48 48" aria-hidden="true">' +
+      '<path d="M24 5C12.4 5 4 12.6 4 22.5c0 5.3 2.5 10 6.500 13.200L9 44l10-4.600c1.6.4 3.300.6 5 .6 11.600 0 20-7.600 20-17.500S35.600 5 24 5z" fill="#fff"/>' +
+      '<circle cx="16.500" cy="20" r="3.500" fill="#4338ca"/><circle cx="31.500" cy="20" r="3.500" fill="#4338ca"/>' +
+      '<path d="M16 28q8 7 16 0" fill="none" stroke="#4338ca" stroke-width="3.200" stroke-linecap="round"/></svg>';
+  }
+
   var css = document.createElement("style");
   css.textContent =
-    "#cbBtn{position:fixed;right:16px;bottom:16px;width:58px;height:58px;border-radius:50%;border:0;background:#1a63e0;color:#fff;font-size:28px;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:9000}" +
+    "#cbBtn{position:fixed;right:16px;bottom:16px;width:58px;height:58px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#06b6d4,#4f46e5 55%,#a21caf);box-shadow:0 6px 18px rgba(79,70,229,.5);z-index:9000}" +
     "#cbBox{position:fixed;right:12px;bottom:84px;width:min(360px,calc(100vw - 24px));height:min(520px,calc(100vh - 110px));background:#fff;color:#12294a;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;z-index:9000;font:15px/1.4 sans-serif}" +
-    "#cbBox[hidden]{display:none}#cbHead{background:#1a63e0;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;font-weight:700}" +
+    "#cbHead>span:first-child{display:flex;align-items:center;gap:8px}#cbBox[hidden]{display:none}#cbHead{background:linear-gradient(135deg,#0891b2,#4f46e5 55%,#a21caf);align-items:center;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;font-weight:700}" +
     "#cbHead button{background:none;border:0;color:#fff;font-size:15px;margin-left:10px}#cbLog{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}" +
     ".cbM{padding:8px 12px;border-radius:14px;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.cbU{align-self:flex-end;background:#1a63e0;color:#fff}.cbB{align-self:flex-start;background:#eef3fb}" +
     "#cbChips{display:flex;gap:6px;overflow-x:auto;padding:0 10px 8px}#cbChips button{white-space:nowrap;border:1px solid #c7d7f5;background:#fff;color:#1a63e0;border-radius:20px;padding:6px 10px}" +
@@ -14,8 +22,8 @@
   document.head.appendChild(css);
 
   document.body.insertAdjacentHTML("beforeend",
-    '<button type="button" id="cbBtn" aria-label="Open chat bot">🤖</button>' +
-    '<div id="cbBox" hidden><div id="cbHead"><span>🤖 Class Bot</span><span><button type="button" id="cbClear">Clear</button><button type="button" id="cbClose" aria-label="Close">✕</button></span></div>' +
+    '<button type="button" id="cbBtn" aria-label="Open chat bot">' + logo(36) + '</button>' +
+    '<div id="cbBox" hidden><div id="cbHead"><span>' + logo(24) + 'Class Bot</span><span><button type="button" id="cbClear">Clear</button><button type="button" id="cbClose" aria-label="Close">✕</button></span></div>' +
     '<div id="cbLog" aria-live="polite"></div><div id="cbChips"></div>' +
     '<form id="cbForm"><input id="cbIn" placeholder="Kelu da..." autocomplete="off" maxlength="1000"><button type="button" id="cbMic" aria-label="Speak">🎤</button><button aria-label="Send">➤</button></form></div>');
 
